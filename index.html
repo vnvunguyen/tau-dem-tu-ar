@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Tàu đệm từ AR</title>
+<meta name="description" content="Mô phỏng thực tế ảo tăng cường (AR) tàu đệm từ: vì sao tàu nổi lên, động cơ tuyến tính đẩy tàu thế nào, và một chuyến chạy tới 500 km/h.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Tàu đệm từ</h1>
+    <nav aria-label="Chọn phần"><button data-m="lev">Nâng tàu</button><button data-m="mot">Đẩy tàu</button><button data-m="run">Chạy thử</button></nav>
+    <button id="arBtn">Xem AR</button>
+  </header>
+  <main id="view">
+    <video id="cam" playsinline muted></video>
+    <canvas id="gl" aria-label="Mô hình 3D. Kéo để xoay, chụm hai ngón hoặc lăn chuột để phóng to."></canvas>
+    <div id="labels" aria-hidden="true"></div>
+    <div id="top">
+      <p id="hint" role="status" hidden></p>
+      <div id="live"></div>
+      <p id="cap"></p>
+    </div>
+    <div id="bar">
+      <div class="tool seg" id="types" role="group" aria-label="Loại tàu"><button data-t="ems">Hút nâng</button><button data-t="eds">Siêu dẫn</button></div>
+      <div class="tool grow" data-show="lev-ems"><label for="cur">Dòng điện</label><input id="cur" type="range" min="50" max="220" step="1"><output id="curV"></output></div>
+      <div class="tool grow" data-show="lev-ems"><label for="pax">Hành khách</label><input id="pax" type="range" min="0" max="12" step="1" value="0"><output id="paxV"></output></div>
+      <div class="tool grow" data-show="lev-eds"><label for="spd">Tốc độ tàu</label><input id="spd" type="range" min="0" max="500" step="5" value="0"><output id="spdV"></output></div>
+      <div class="tool grow" data-show="mot"><label for="frq">Tần số dòng điện</label><input id="frq" type="range" min="0" max="1" step="0.01" value="0.4"><output id="frqV"></output></div>
+      <div class="tool grow" data-show="run"><label for="lim">Tốc độ tối đa</label><input id="lim" type="range" min="50" max="500" step="1"><output id="limV"></output></div>
+      <div class="row">
+        <button id="auto" data-show="lev-ems" aria-pressed="true">Tự điều khiển</button>
+        <button id="go" class="main" data-show="run">Khởi hành</button>
+        <button id="play" data-show="mot run">Tạm dừng</button>
+        <button id="names" data-show="lev mot" aria-pressed="true">Nhãn</button>
+        <button id="home">Góc đầu</button>
+        <button id="panelBtn" hidden aria-expanded="false">Bài học</button>
+      </div>
+    </div>
+  </main>
+  <aside id="panel">
+    <section data-show="lev-ems">
+      <h2>Nam châm điện hút tàu lên</h2>
+      <p>Bụng tàu ôm lấy đường ray. Nam châm điện gắn ở phần ôm, nằm <b>bên dưới</b> lõi thép của ray, nên khi có dòng điện nó hút tàu lên. Tàu nổi cả khi đứng yên. Tàu Transrapid ở Thượng Hải dùng cách này.</p>
+      <h2>Số liệu đang đo</h2>
+      <dl class="nums"></dl>
+      <canvas id="pGap" class="plot" role="img" aria-label="Đồ thị khe hở theo thời gian"></canvas>
+      <h2>Vì sao phải có máy điều khiển?</h2>
+      <p>Lực hút tăng rất nhanh khi khe hở hẹp lại: F tỉ lệ với (I/d)². Tàu chỉ cần lệch lên một chút là bị hút mạnh hơn và dính luôn vào ray, lệch xuống một chút là rơi. Cảm biến đo khe hở hàng nghìn lần mỗi giây và chỉnh dòng điện để giữ 10 mm.</p>
+      <h2>Thử dự đoán</h2>
+      <details><summary>Cho khách lên tàu, dòng điện thay đổi thế nào?</summary><p>Trọng lượng tăng nên lực hút phải tăng, máy tự tăng dòng điện. Khe hở vẫn là 10 mm. Kéo thanh <i>Hành khách</i> để kiểm tra.</p></details>
+      <details><summary>Em có giữ được tàu lơ lửng bằng tay không?</summary><p>Tắt <i>Tự điều khiển</i> rồi kéo thanh <i>Dòng điện</i>. Gần như không thể, dù thời gian ở đây đã chậm đi 20 lần.</p></details>
+      <p class="note">Khe hở được vẽ to gấp 10 lần thật. Mỗi hình người ứng với khoảng 8 hành khách.</p>
+    </section>
+    <section data-show="lev-eds">
+      <h2>Dòng điện cảm ứng nâng tàu lên</h2>
+      <p>Trên tàu là nam châm siêu dẫn rất mạnh. Hai thành đường gắn các cuộn dây hình số 8 <b>không nối với nguồn điện</b>. Khi nam châm chạy ngang qua, từ thông qua cuộn dây biến thiên và sinh ra dòng điện cảm ứng.</p>
+      <p>Nam châm nằm hơi thấp hơn tâm cuộn dây. Vòng dưới trở thành cực <b>cùng tên</b> nên đẩy tàu lên, vòng trên thành cực <b>khác tên</b> nên hút tàu lên. Tàu L0 của Nhật Bản dùng cách này.</p>
+      <h2>Số liệu đang đo</h2>
+      <dl class="nums"></dl>
+      <canvas id="pLift" class="plot" role="img" aria-label="Đồ thị lực nâng và lực cản từ theo tốc độ"></canvas>
+      <h2>Thử dự đoán</h2>
+      <details><summary>Tàu đứng yên có nổi được không?</summary><p>Không. Từ thông không đổi thì không có dòng điện cảm ứng. Vì vậy tàu vẫn cần bánh xe khi chạy chậm.</p></details>
+      <details><summary>Tàu bị hạ thấp xuống thì sao?</summary><p>Nam châm lệch xa tâm cuộn dây hơn, dòng cảm ứng mạnh hơn và lực nâng tăng, đẩy tàu về chỗ cũ. Cách nâng này tự ổn định, không cần máy điều khiển khe hở.</p></details>
+      <p class="note">Hình chạy chậm hơn tàu thật rất nhiều. Độ nhô lên của tàu được vẽ to hơn thật. Thành đường phía bên phải được làm trong suốt để nhìn thấy cuộn dây.</p>
+    </section>
+    <section data-show="mot">
+      <h2>Động cơ quay được trải thẳng</h2>
+      <p>Lấy phần đứng yên của động cơ điện ba pha rồi trải dài dọc đường, ta có động cơ tuyến tính. Các cuộn dây U, V, W lần lượt đổi cực, tạo ra một từ trường <b>chạy dọc đường</b>. Nam châm trên tàu bị từ trường đó kéo theo.</p>
+      <ul class="legend"><li><i style="background:#e0392b"></i>Cực N</li><li><i style="background:#2f7de1"></i>Cực S</li><li><i style="background:#5fe08a"></i>Lực từ tác dụng lên tàu</li></ul>
+      <h2>Số liệu đang đo</h2>
+      <dl class="nums"></dl>
+      <canvas id="pPh" class="plot" role="img" aria-label="Đồ thị dòng điện ba pha"></canvas>
+      <h2>Tần số quyết định tốc độ</h2>
+      <p>Mỗi chu kì của dòng điện, từ trường chạy được hai bước cực τ (khoảng cách giữa hai cực liền nhau), nên <b>v = 2τf</b>. Muốn tàu nhanh lên thì tăng tần số.</p>
+      <h2>Thử dự đoán</h2>
+      <details><summary>Muốn phanh tàu thì làm thế nào?</summary><p>Giảm tần số. Từ trường chạy chậm hơn tàu nên kéo tàu lại: cực ở phía trước đẩy, cực ở phía sau hút. Khi đó động cơ làm việc như máy phát điện, tàu ít phải dùng đến má phanh.</p></details>
+      <details><summary>Vì sao tàu không cần chở động cơ nặng?</summary><p>Phần được cấp điện để đẩy tàu nằm trên đường. Chỉ đoạn đường có tàu mới được cấp điện.</p></details>
+      <p class="note">Cuộn dây được vẽ nằm phẳng để dễ nhìn. Trên đường thật, chúng nằm dưới mép dầm (hút nâng) hoặc trong hai thành đường (siêu dẫn). Hình chạy chậm hơn thật rất nhiều.</p>
+    </section>
+    <section data-show="run">
+      <h2 id="rT"></h2><p id="rD"></p>
+      <h2>Đồ thị tốc độ theo thời gian</h2>
+      <canvas id="pRun" class="plot" role="img" aria-label="Đồ thị tốc độ theo thời gian của chuyến chạy"></canvas>
+      <p>Diện tích phần tô màu bằng quãng đường tàu đã đi.</p>
+      <dl class="nums"></dl>
+      <h2>So sánh hai loại tàu</h2>
+      <table><thead><tr><th></th><th>Hút nâng</th><th>Siêu dẫn</th></tr></thead><tbody>
+        <tr><td>Lực nâng</td><td>Hút</td><td>Đẩy và hút</td></tr><tr><td>Khe hở</td><td>10 mm</td><td>khoảng 10 cm</td></tr><tr><td>Nổi khi đứng yên</td><td>Có</td><td>Không</td></tr><tr><td>Tự ổn định</td><td>Không</td><td>Có</td></tr><tr><td>Tốc độ kỉ lục</td><td>501 km/h</td><td>603 km/h</td></tr></tbody></table>
+      <h2>Thử dự đoán</h2>
+      <details><summary>Không còn ma sát với ray, cái gì cản tàu?</summary><p>Chủ yếu là không khí. Lực cản không khí tăng theo bình phương tốc độ, nên ở 500 km/h phần lớn điện năng dùng để thắng nó. Đầu tàu dài và nhọn là vì vậy.</p></details>
+      <details><summary>Giảm tốc độ tối đa còn một nửa, thời gian có gấp đôi không?</summary><p>Không hẳn, vì tàu bớt được thời gian tăng tốc và phanh. Đổi thanh <i>Tốc độ tối đa</i> rồi chạy lại để so sánh.</p></details>
+      <p class="note">Thời gian chạy nhanh gấp 15 lần. Gia tốc được coi là không đổi. Tàu, cây và nhà ga không vẽ theo đúng tỉ lệ khoảng cách.</p>
+    </section>
+  </aside>
+</div>
+<dialog id="arDlg">
+  <h2>Xem trong không gian thật</h2>
+  <p id="arErr" role="alert"></p>
+  <div id="xrOpt" hidden><button id="goXR" class="main wide">Đặt lên mặt bàn</button><p>Quét điện thoại quanh mặt bàn, chạm để đặt mô hình rồi đi vòng quanh quan sát. Không cần in thẻ.</p></div>
+  <button id="goCam" class="main wide">Camera và thẻ AR</button>
+  <p>Hướng camera vào <a href="the-ar.html" target="_blank" rel="noopener">thẻ AR đã in</a>, mô hình sẽ đứng trên thẻ. Chưa có thẻ, mô hình hiện giữa khung hình và em kéo để xoay.</p>
+  <button id="arClose" class="wide">Đóng</button>
+</dialog>
+<script src="lib/three.min.js"></script>
+<script src="lib/cv.js"></script>
+<script src="lib/aruco.js"></script>
+<script src="physics.js"></script>
+<script src="models.js"></script>
+<script src="ar.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
